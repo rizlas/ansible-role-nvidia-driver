@@ -44,11 +44,14 @@
     state: absent
   when: not nvidia_driver_persistence_mode_on | bool
 
+# In check mode a driver about to be installed has no service yet.
 - name: enable persistenced
   systemd:
     name: nvidia-persistenced
     enabled: true
-  when: nvidia_driver_package_state != 'absent'
+  when:
+    - nvidia_driver_package_state != 'absent'
+    - not (ansible_check_mode and install_driver is changed)
 
 - name: set module parameters
   template:
