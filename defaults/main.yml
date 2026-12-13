@@ -53,9 +53,8 @@ nvidia_driver_ubuntu_cuda_package: "cuda-drivers-{{ nvidia_driver_ubuntu_branch 
 # Debian                                                                     #
 ##############################################################################
 
-# Driver branch on Debian. Debian 13 has no 580 packages: set
-# nvidia_driver_debian_branch to a newer branch there. The role fails early if the
-# branch is not published for the release.
+# Driver branch on Debian. Only Debian 12 amd64 has 580 packages: see the README for
+# the branches of each release and architecture.
 nvidia_driver_debian_branch: "{{ nvidia_driver_branch }}"
 
 # Install the open kernel modules. GPUs older than Turing, such as V100, do not support

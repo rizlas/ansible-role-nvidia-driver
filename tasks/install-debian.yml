@@ -20,24 +20,29 @@
   changed_when: false
   environment: "{{ proxy_env | default({}) }}"
 
-# NVIDIA publishes only some branches for each Debian release: Debian 13 starts at 590.
-- name: Check the driver branch is available
+# Some pins exist without driver packages, e.g. 580 on Debian 12 arm64.
+- name: Read the available driver package versions
   ansible.builtin.command:
-    argv: [apt-cache, show, "nvidia-driver-pinning-{{ nvidia_driver_debian_branch }}"]
-  register: _debian_branch_available
+    argv: [apt-cache, madison, "{{ item }}"]
+  loop: "{{ _debian_packages }}"
+  register: _debian_available
   changed_when: false
-  failed_when: false
   check_mode: false
   when: nvidia_driver_package_state != 'absent'
 
 - name: Fail unless the driver branch is available
   ansible.builtin.assert:
-    that: _debian_branch_available.rc == 0
+    that: result.stdout is search('\| ' ~ nvidia_driver_debian_branch ~ '\.')
     fail_msg: >-
-      Driver branch {{ nvidia_driver_debian_branch }} is not published in
-      {{ nvidia_driver_debian_cuda_repo_baseurl }}. Set
+      {{ result.item }} of driver branch {{ nvidia_driver_debian_branch }} is not
+      published in {{ nvidia_driver_debian_cuda_repo_baseurl }}. Set
       nvidia_driver_debian_branch (or nvidia_driver_branch) to a branch
-      available for Debian {{ ansible_facts['distribution_major_version'] }}.
+      available for Debian {{ ansible_facts['distribution_major_version'] }}
+      {{ ansible_facts['architecture'] }}.
+  loop: "{{ _debian_available.results }}"
+  loop_control:
+    loop_var: result
+    label: "{{ result.item }}"
   when: nvidia_driver_package_state != 'absent'
 
 - name: Ensure kmod is installed
