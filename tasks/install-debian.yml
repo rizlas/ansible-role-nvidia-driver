@@ -18,6 +18,10 @@
       {{ nvidia_driver_package_version }}.
   when: nvidia_driver_package_state != 'absent'
 
+- name: Read the installed packages
+  ansible.builtin.package_facts:
+    manager: apt
+
 - name: Add CUDA keyring
   ansible.builtin.apt:
     deb: "{{ nvidia_driver_debian_cuda_keyring_url }}"
@@ -101,6 +105,19 @@
     - nvidia_driver_package_state != 'absent'
     - not _debian_keyring_missing
 
+- name: Fail if the request would downgrade the driver
+  ansible.builtin.assert:
+    that:
+      - _debian_installed_version.split('.')[0] | int <= nvidia_driver_debian_branch | int
+      - >-
+        not (_debian_installed_version and nvidia_driver_package_version
+        and _debian_installed_version is version(nvidia_driver_package_version, '>'))
+    fail_msg: >-
+      Installed nvidia-driver-cuda {{ _debian_installed_version }} is newer than
+      the request and the role does not downgrade the driver. Remove it first
+      with nvidia_driver_package_state absent.
+  when: nvidia_driver_package_state != 'absent'
+
 - name: Ensure kmod is installed
   ansible.builtin.apt:
     name: kmod
@@ -136,28 +153,34 @@
     - nvidia_driver_package_state != 'absent'
     - not _debian_keyring_missing
 
-# If nvidia_driver_debian_branch changed, state latest moves the installed
-# driver to it, else state present leaves an installed driver as it is.
 - name: Install driver packages
   ansible.builtin.apt:
+    # - _keep true: package names without a version, so APT changes nothing
+    # - otherwise: package names with _version, such as
+    #   nvidia-driver-cuda=580.105.08-1 or nvidia-driver-cuda=580.*
     name: >-
-      {{ _debian_packages
-      | map('regex_replace', '$', '=' ~ nvidia_driver_package_version) | list
-      if nvidia_driver_package_version | default('', true)
-      else _debian_packages }}
-    state: >-
-      {{ 'latest' if (_debian_pinning is changed
-      and not nvidia_driver_package_version | default('', true))
-      else 'present' }}
+      {{ _debian_packages if _keep | bool
+      else _debian_packages | map('regex_replace', '$', '=' ~ _version) | list }}
+    state: "{{ nvidia_driver_package_state }}"
+  vars:
+    # The version to ask APT for: nvidia_driver_package_version if set, such as
+    # 580.105.08-1, else <branch>.*, such as 580.*, for the newest of the branch.
+    _version: "{{ nvidia_driver_package_version or nvidia_driver_debian_branch ~ '.*' }}"
+    # True only if all of these hold:
+    # - the state is present
+    # - there is no exact version
+    # - the installed driver is of the requested branch (e.g. starts with 580.)
+    # - the requested kernel module (open or proprietary) is installed
+    _keep: >-
+      {{ nvidia_driver_package_state == 'present' and not nvidia_driver_package_version
+      and _debian_installed_version is match(nvidia_driver_debian_branch ~ '\.')
+      and _debian_packages[1] in ansible_facts.packages }}
   register: _debian_install
   environment: "{{ proxy_env | default({}) }}"
   when:
     - nvidia_driver_package_state != 'absent'
     - not _debian_keyring_missing
-
-- name: Read the installed packages
-  ansible.builtin.package_facts:
-  when: nvidia_driver_package_state == 'absent'
+    - not (ansible_check_mode and _debian_pinning is changed)
 
 - name: Remove driver packages
   ansible.builtin.apt:
@@ -181,3 +204,4 @@
     _debian_install is changed
     or _debian_remove is changed
     or _debian_keyring_missing
+    or (ansible_check_mode and _debian_pinning is changed)

@@ -89,8 +89,14 @@ On Debian, `nvidia_driver_package_version` is the full version of the driver pac
 such as `580.105.08-1`, and must start with `nvidia_driver_debian_branch`. The role then
 installs `nvidia-driver-pinning-<version>`, such as `nvidia-driver-pinning-580.105.08`,
 which NVIDIA does not publish for some older versions, such as 580.95.05: the role fails
-early for those. Changing `nvidia_driver_debian_branch` moves an installed driver to the
-new branch.
+early for those.
+
+With `nvidia_driver_package_state: present` the role keeps an installed driver of
+`nvidia_driver_debian_branch`, and `latest` moves it to the newest version of the
+branch. Changing `nvidia_driver_debian_branch` moves an installed driver to the new
+branch. The role does not downgrade the driver: it fails before changing anything if the
+installed driver is newer than the request, so remove it first with
+`nvidia_driver_package_state: absent`.
 
 In check mode on a host without the CUDA keyring, the role cannot read the CUDA
 repository, so it skips the driver tasks. To check them, first install only the keyring

@@ -7,6 +7,8 @@ _debian_packages:
 _debian_pin_package: >-
   nvidia-driver-pinning-{{ nvidia_driver_package_version.split('-')[0]
   if nvidia_driver_package_version else nvidia_driver_debian_branch }}
+_debian_installed_version: >-
+  {{ (ansible_facts.packages['nvidia-driver-cuda'] | default([{}]))[0].version | default('') }}
 _rhel_repo_dir: "rhel{{ ansible_facts['distribution_major_version'] }}/{{ ansible_facts['architecture'] | replace('aarch64', 'sbsa') }}"
 _suse_repo_dir: "suse{{ ansible_facts['distribution_major_version'] }}/{{ ansible_facts['architecture'] | replace('aarch64', 'sbsa') }}"
 _suse_cuda_repo_gpgkey_fingerprint: "CF65941A859D4B4E6870F188736A284B3A8B5622"
