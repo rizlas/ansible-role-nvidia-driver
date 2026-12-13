@@ -71,12 +71,14 @@ components, from the NVIDIA CUDA repository. It adds the CUDA keyring and instal
 `nvidia-driver-pinning-<branch>`, which holds all driver packages to the branch.
 
 NVIDIA publishes the compute-only driver from branch 570 for Debian 12 amd64, from 590
-for Debian 12 arm64 and Debian 13 amd64, and from 595 for Debian 13 arm64 (see the [CUDA
-repositories](https://developer.download.nvidia.com/compute/cuda/repos/)). Set
+for Debian 12 arm64 and Debian 13 amd64, and from 595 for Debian 13 arm64 (see the
+[CUDA repositories](https://developer.download.nvidia.com/compute/cuda/repos/)). Set
 `nvidia_driver_debian_branch` (or `nvidia_driver_branch`) accordingly: the role fails
 early otherwise. Branch 580 is the last one supporting Maxwell, Pascal and Volta GPUs,
 so these need Debian 12 amd64. They also do not support the open kernel modules, so you
-must set `nvidia_driver_debian_open_kernel_modules` to `false`.
+must set `nvidia_driver_debian_open_kernel_modules` to `false`. NVIDIA ships the
+proprietary kernel modules up to branch 610: from 615 `nvidia-kernel-dkms` only installs
+the open ones, so the role refuses `false` there.
 
 |                   Variable                    |                                    Default value                                    |                              Description                               |
 | --------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |

@@ -18,6 +18,18 @@
       {{ nvidia_driver_package_version }}.
   when: nvidia_driver_package_state != 'absent'
 
+# From 615 nvidia-kernel-dkms is empty or depends on nvidia-kernel-open-dkms.
+- name: Check the proprietary kernel module is available
+  ansible.builtin.assert:
+    that: >-
+      nvidia_driver_debian_open_kernel_modules | bool
+      or nvidia_driver_debian_branch | int <= 610
+    fail_msg: >-
+      NVIDIA ships the proprietary kernel module up to branch 610. Set
+      nvidia_driver_debian_branch to 610 or older, or set
+      nvidia_driver_debian_open_kernel_modules to true.
+  when: nvidia_driver_package_state != 'absent'
+
 - name: Read the installed packages
   ansible.builtin.package_facts:
     manager: apt
