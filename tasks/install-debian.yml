@@ -7,6 +7,17 @@
       Debian support covers Debian {{ _debian_supported_versions | join(', ') }}.
       Found Debian {{ ansible_facts['distribution_version'] }}.
 
+- name: Check the driver version matches the branch
+  ansible.builtin.assert:
+    that: >-
+      not nvidia_driver_package_version
+      or nvidia_driver_package_version is match(nvidia_driver_debian_branch ~ '\.[0-9.]+-')
+    fail_msg: >-
+      nvidia_driver_package_version must be a full package version, such as
+      580.105.08-1, of branch {{ nvidia_driver_debian_branch }}. Found
+      {{ nvidia_driver_package_version }}.
+  when: nvidia_driver_package_state != 'absent'
+
 - name: Add CUDA keyring
   ansible.builtin.apt:
     deb: "{{ nvidia_driver_debian_cuda_keyring_url }}"
@@ -45,6 +56,24 @@
     label: "{{ result.item }}"
   when: nvidia_driver_package_state != 'absent'
 
+# NVIDIA publishes no pin for some older versions, e.g. 580.95.05.
+- name: Read the available pinning package
+  ansible.builtin.command:
+    argv: [apt-cache, madison, "{{ _debian_pin_package }}"]
+  register: _debian_pin_available
+  changed_when: false
+  check_mode: false
+  when: nvidia_driver_package_state != 'absent'
+
+- name: Fail unless the pinning package is available
+  ansible.builtin.assert:
+    that: _debian_pin_available.stdout | length > 0
+    fail_msg: >-
+      {{ _debian_pin_package }} is not published in
+      {{ nvidia_driver_debian_cuda_repo_baseurl }}. Set nvidia_driver_debian_branch
+      or nvidia_driver_package_version to one that NVIDIA publishes a pin for.
+  when: nvidia_driver_package_state != 'absent'
+
 - name: Ensure kmod is installed
   ansible.builtin.apt:
     name: kmod
@@ -66,12 +95,11 @@
     - nvidia_driver_debian_install_kernel_headers | bool
     - nvidia_driver_package_state != 'absent'
 
-# nvidia-driver-pinning-<branch> makes APT prefer that branch for every
-# driver package, so the packages below need no version. Installing the
-# package of another branch replaces it.
-- name: Pin the driver branch
+# The pin holds every driver package to the branch or version. Installing
+# another pin replaces it.
+- name: Pin the driver branch or version
   ansible.builtin.apt:
-    name: "nvidia-driver-pinning-{{ nvidia_driver_debian_branch }}"
+    name: "{{ _debian_pin_package }}"
     state: present
   register: _debian_pinning
   environment: "{{ proxy_env | default({}) }}"

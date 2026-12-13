@@ -86,8 +86,11 @@ must set `nvidia_driver_debian_open_kernel_modules` to `false`.
 | `nvidia_driver_debian_cuda_repo_baseurl`      | `"https://developer.download.nvidia.com/compute/cuda/repos/{{ _debian_repo_dir }}"` | Base URL to use for CUDA repo                                          |
 
 On Debian, `nvidia_driver_package_version` is the full version of the driver package,
-such as `580.105.08-1`, and must start with `nvidia_driver_debian_branch`. Changing
-`nvidia_driver_debian_branch` moves an installed driver to the new branch.
+such as `580.105.08-1`, and must start with `nvidia_driver_debian_branch`. The role then
+installs `nvidia-driver-pinning-<version>`, such as `nvidia-driver-pinning-580.105.08`,
+which NVIDIA does not publish for some older versions, such as 580.95.05: the role fails
+early for those. Changing `nvidia_driver_debian_branch` moves an installed driver to the
+new branch.
 
 ### SUSE specific variables
 
