@@ -24,7 +24,9 @@
     state: present
   register: _debian_keyring
   environment: "{{ proxy_env | default({}) }}"
-  when: nvidia_driver_add_repos | bool
+  when:
+    - nvidia_driver_package_state != 'absent'
+    - nvidia_driver_add_repos | bool
   tags: nvidia_driver_cuda_keyring
 
 # Check mode does not add the keyring, so the CUDA source cannot be read yet.
@@ -45,6 +47,7 @@
     update_cache: true
   changed_when: false
   environment: "{{ proxy_env | default({}) }}"
+  when: nvidia_driver_package_state != 'absent'
   tags: nvidia_driver_cuda_keyring
 
 # Some pins exist without driver packages, e.g. 580 on Debian 12 arm64.
@@ -103,11 +106,13 @@
     name: kmod
     state: present
   environment: "{{ proxy_env | default({}) }}"
+  when: nvidia_driver_package_state != 'absent'
 
 - name: Blacklist nouveau
   community.general.kernel_blacklist:
     name: nouveau
     state: present
+  when: nvidia_driver_package_state != 'absent'
 
 # DKMS needs the headers of the running kernel to build the NVIDIA module.
 - name: Install kernel headers for the running kernel
@@ -150,13 +155,15 @@
     - nvidia_driver_package_state != 'absent'
     - not _debian_keyring_missing
 
+- name: Read the installed packages
+  ansible.builtin.package_facts:
+  when: nvidia_driver_package_state == 'absent'
+
 - name: Remove driver packages
   ansible.builtin.apt:
-    name:
-      - nvidia-driver-cuda
-      - nvidia-kernel-open-dkms
-      - nvidia-kernel-dkms
-      - "nvidia-driver-pinning-*"
+    name: >-
+      {{ ['nvidia-driver-cuda', 'nvidia-kernel-open-dkms', 'nvidia-kernel-dkms']
+      + ansible_facts.packages | select('match', 'nvidia-driver-pinning-') | list }}
     state: absent
     autoremove: true
     purge: true
