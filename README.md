@@ -92,6 +92,10 @@ which NVIDIA does not publish for some older versions, such as 580.95.05: the ro
 early for those. Changing `nvidia_driver_debian_branch` moves an installed driver to the
 new branch.
 
+In check mode on a host without the CUDA keyring, the role cannot read the CUDA
+repository, so it skips the driver tasks. To check them, first install only the keyring
+with a real run limited to `--tags nvidia_driver_cuda_keyring`.
+
 ### SUSE specific variables
 
 On SLES 16, SLES for NVIDIA 16.1 and openSUSE Leap 16 the role installs SUSE's

@@ -22,14 +22,30 @@
   ansible.builtin.apt:
     deb: "{{ nvidia_driver_debian_cuda_keyring_url }}"
     state: present
+  register: _debian_keyring
   environment: "{{ proxy_env | default({}) }}"
   when: nvidia_driver_add_repos | bool
+  tags: nvidia_driver_cuda_keyring
+
+# Check mode does not add the keyring, so the CUDA source cannot be read yet.
+- name: Note whether the CUDA keyring is missing
+  ansible.builtin.set_fact:
+    _debian_keyring_missing: "{{ ansible_check_mode and _debian_keyring is changed }}"
+
+- name: Warn that check mode skips the driver tasks
+  ansible.builtin.debug:
+    msg: >-
+      Check mode only: the CUDA keyring is not installed yet, so the driver is
+      not checked nor installed. To check it, first install only the keyring
+      with a real run limited to --tags nvidia_driver_cuda_keyring.
+  when: _debian_keyring_missing
 
 - name: Update the APT cache
   ansible.builtin.apt:
     update_cache: true
   changed_when: false
   environment: "{{ proxy_env | default({}) }}"
+  tags: nvidia_driver_cuda_keyring
 
 # Some pins exist without driver packages, e.g. 580 on Debian 12 arm64.
 - name: Read the available driver package versions
@@ -39,7 +55,9 @@
   register: _debian_available
   changed_when: false
   check_mode: false
-  when: nvidia_driver_package_state != 'absent'
+  when:
+    - nvidia_driver_package_state != 'absent'
+    - not _debian_keyring_missing
 
 - name: Fail unless the driver branch is available
   ansible.builtin.assert:
@@ -54,7 +72,9 @@
   loop_control:
     loop_var: result
     label: "{{ result.item }}"
-  when: nvidia_driver_package_state != 'absent'
+  when:
+    - nvidia_driver_package_state != 'absent'
+    - not _debian_keyring_missing
 
 # NVIDIA publishes no pin for some older versions, e.g. 580.95.05.
 - name: Read the available pinning package
@@ -63,7 +83,9 @@
   register: _debian_pin_available
   changed_when: false
   check_mode: false
-  when: nvidia_driver_package_state != 'absent'
+  when:
+    - nvidia_driver_package_state != 'absent'
+    - not _debian_keyring_missing
 
 - name: Fail unless the pinning package is available
   ansible.builtin.assert:
@@ -72,7 +94,9 @@
       {{ _debian_pin_package }} is not published in
       {{ nvidia_driver_debian_cuda_repo_baseurl }}. Set nvidia_driver_debian_branch
       or nvidia_driver_package_version to one that NVIDIA publishes a pin for.
-  when: nvidia_driver_package_state != 'absent'
+  when:
+    - nvidia_driver_package_state != 'absent'
+    - not _debian_keyring_missing
 
 - name: Ensure kmod is installed
   ansible.builtin.apt:
@@ -103,7 +127,9 @@
     state: present
   register: _debian_pinning
   environment: "{{ proxy_env | default({}) }}"
-  when: nvidia_driver_package_state != 'absent'
+  when:
+    - nvidia_driver_package_state != 'absent'
+    - not _debian_keyring_missing
 
 # If nvidia_driver_debian_branch changed, state latest moves the installed
 # driver to it, else state present leaves an installed driver as it is.
@@ -120,7 +146,9 @@
       else 'present' }}
   register: _debian_install
   environment: "{{ proxy_env | default({}) }}"
-  when: nvidia_driver_package_state != 'absent'
+  when:
+    - nvidia_driver_package_state != 'absent'
+    - not _debian_keyring_missing
 
 - name: Remove driver packages
   ansible.builtin.apt:
@@ -145,3 +173,4 @@
   changed_when: >-
     _debian_install is changed
     or _debian_remove is changed
+    or _debian_keyring_missing

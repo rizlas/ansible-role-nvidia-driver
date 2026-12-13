@@ -16,6 +16,7 @@
 - name: debian install tasks (CUDA repo)
   include_tasks: install-debian.yml
   when: ansible_facts['distribution'] == 'Debian'
+  tags: nvidia_driver_cuda_keyring
 
 - name: redhat family install tasks
   include_tasks: install-redhat.yml
