@@ -31,18 +31,23 @@
     path: /etc/systemd/system/nvidia-persistenced.service.d/
     state: directory
     recurse: true
+  when: nvidia_driver_package_state != 'absent'
 
 - name: configure persistenced service to turn on persistence mode
   copy:
     src: nvidia-persistenced-override.conf
     dest: /etc/systemd/system/nvidia-persistenced.service.d/override.conf
-  when: nvidia_driver_persistence_mode_on | bool
+  when:
+    - nvidia_driver_package_state != 'absent'
+    - nvidia_driver_persistence_mode_on | bool
 
 - name: remove persistenced service override
   file:
     path: /etc/systemd/system/nvidia-persistenced.service.d/override.conf
     state: absent
-  when: not nvidia_driver_persistence_mode_on | bool
+  when: >-
+    nvidia_driver_package_state == 'absent'
+    or not nvidia_driver_persistence_mode_on | bool
 
 # In check mode a driver about to be installed has no service yet.
 - name: enable persistenced
@@ -58,6 +63,13 @@
     src: nvidia.conf.j2
     dest: "{{ nvidia_driver_module_file }}"
     mode: '0644'
+  when: nvidia_driver_package_state != 'absent'
+
+- name: remove module parameters
+  file:
+    path: "{{ nvidia_driver_module_file }}"
+    state: absent
+  when: nvidia_driver_package_state == 'absent'
 
 - name: reboot after driver install
   reboot:

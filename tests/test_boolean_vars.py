@@ -38,7 +38,8 @@ VALUES = [
 
 def _when(tasks, name):
     (task,) = [t for t in tasks if t.get("name") == name]
-    return task["when"]
+    when = task["when"]
+    return " and ".join(f"({w})" for w in when) if isinstance(when, list) else when
 
 
 def _rescue_reboot_when():
@@ -51,6 +52,7 @@ def _runs(condition, **variables):
     templar = Templar(variables={
         "ansible_facts": {"distribution": "Ubuntu", "os_family": "Debian"},
         "install_driver": {"changed": True},
+        "nvidia_driver_package_state": "present",
         **variables,
     })
     result = templar.evaluate_conditional(trust_as_template(condition))
